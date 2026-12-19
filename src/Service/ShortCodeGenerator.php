@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Service;
 
+use App\Interface\ShortCodeGeneratorInterface;
 use Random\RandomException;
 
-final class ShortCodeGenerator
+final class ShortCodeGenerator implements ShortCodeGeneratorInterface
 {
     private const ALLOWED_CHARACTERS_STRING = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
     private const LIMIT_ITERATIONS = 8;

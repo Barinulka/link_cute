@@ -5,25 +5,47 @@ declare(strict_types=1);
 namespace App\Service;
 
 use App\Entity\Link;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Interface\ShortCodeGeneratorInterface;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Doctrine\Persistence\ManagerRegistry;
+use RuntimeException;
 
 final class LinkCreator
 {
+    private const MAX_ATTEMPTS = 5;
+
     public function __construct(
-        private EntityManagerInterface $entityManager,
-        private ShortCodeGenerator $generator
+        private ManagerRegistry $managerRegistry,
+        private ShortCodeGeneratorInterface $generator
     ) {
     }
 
     public function create(string $originalUrl): Link
     {
-        $shortCode = $this->generator->generate();
+        for ($i = 0; $i < self::MAX_ATTEMPTS; ++$i) {
+            $shortCode = $this->generator->generate();
 
-        $link = new Link($originalUrl, $shortCode);
+            $link = new Link($originalUrl, $shortCode);
+            $entityManager = $this->managerRegistry->getManager();
 
-        $this->entityManager->persist($link);
-        $this->entityManager->flush();
+            try {
+                $entityManager->persist($link);
+                $entityManager->flush();
 
-        return $link;
+                return $link;
+            } catch (UniqueConstraintViolationException $exception) {
+                if ($i === self::MAX_ATTEMPTS - 1) {
+                    throw new RuntimeException(
+                        'Could not generate a unique short code after 5 attempts.',
+                        0,
+                        $exception,
+                    );
+                }
+
+                $this->managerRegistry->resetManager();
+            }
+        }
+
+        throw new \LogicException('Unreachable code.');
     }
 }
